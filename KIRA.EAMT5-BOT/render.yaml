@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: kira-trading-bot
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: 8766
+      - key: ADMIN_PASSWORD
+        value: "change_this_password"
+      - key: NODE_ENV
+        value: production

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KIRA Trading Bot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card { background: white; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .green-up { color: #10B981; }
+        .red-down { color: #EF4444; }
+        .slide-in { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        
+        /* Mobile optimizations */
+        .touch-action { touch-action: manipulation; }
+        input[type="checkbox"] { transform: scale(1.2); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen pb-20">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 gradient-bg flex items-center justify-center z-50 p-4">
+        <div class="card p-6 w-full max-w-sm slide-in">
+            <div class="text-center mb-6">
+                <i class="fas fa-robot text-5xl text-purple-600 mb-3"></i>
+                <h1 class="text-2xl font-bold text-gray-800">KIRA Trading</h1>
+                <p class="text-gray-500 text-sm">Sign in to your account</p>
+            </div>
+            
+            <div id="loginError" class="hidden bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-sm"></div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                    <input type="text" id="loginUsername" placeholder="Enter username"
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="loginPassword" placeholder="Enter password"
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
+                </div>
+                <button onclick="doLogin()" 
+                        class="btn-primary text-white font-bold py-3 px-4 rounded-lg w-full touch-action">
+                    Sign In
+                </button>
+                <button onclick="showRegister()" 
+                        class="text-purple-600 text-sm w-full py-2">
+                    Create Account
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div id="registerModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm">
+            <h2 class="text-xl font-bold mb-4">Create Account</h2>
+            <div id="registerError" class="hidden bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-sm"></div>
+            <div class="space-y-4">
+                <input type="text" id="regUsername" placeholder="Username" class="w-full p-3 border rounded-lg">
+                <input type="password" id="regPassword" placeholder="Password" class="w-full p-3 border rounded-lg">
+                <button onclick="doRegister()" class="btn-primary text-white font-bold py-3 px-4 rounded-lg w-full">
+                    Create Account
+                </button>
+                <button onclick="hideRegister()" class="text-gray-500 text-sm w-full py-2">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden">
+        <!-- Header -->
+        <header class="gradient-bg text-white p-4 sticky top-0 z-40">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-robot text-2xl"></i>
+                    <div>
+                        <h1 class="text-lg font-bold">KIRA Trading</h1>
+                        <div class="flex items-center gap-2">
+                            <span id="connectionStatus" class="text-xs px-2 py-0.5 bg-white/20 rounded-full">
+                                <i class="fas fa-circle text-red-400 mr-1"></i>Offline
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="checkNotifications()" class="p-2 relative">
+                        <i class="fas fa-bell text-xl"></i>
+                        <span id="notificationBadge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">0</span>
+                    </button>
+                    <button onclick="showSettings()" class="p-2">
+                        <i class="fas fa-cog text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="p-4 max-w-md mx-auto">
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-4 gap-2 mb-4">
+                <div class="card p-3 text-center">
+                    <div id="botStatus" class="text-xs text-gray-500">Status</div>
+                    <div class="text-sm font-bold text-gray-800">STOPPED</div>
+                </div>
+                <div class="card p-3 text-center">
+                    <div class="text-xs text-gray-500">Today</div>
+                    <div id="todayTrades" class="text-sm font-bold text-gray-800">0</div>
+                </div>
+                <div class="card p-3 text-center">
+                    <div class="text-xs text-gray-500">Win Rate</div>
+                    <div id="winRate" class="text-sm font-bold text-gray-800">0%</div>
+                </div>
+                <div class="card p-3 text-center">
+                    <div class="text-xs text-gray-500">PnL</div>
+                    <div id="netPnL" class="text-sm font-bold text-gray-800">$0</div>
+                </div>
+            </div>
+
+            <!-- Toggle Trading -->
+            <div class="card p-4 mb-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="font-bold text-gray-800">Auto Trading</div>
+                        <div class="text-sm text-gray-500">Enable bot to trade automatically</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="enableTrading" class="sr-only peer" onchange="toggleTrading()">
+                        <div class="w-14 h-7 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content:[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Position Panel -->
+            <div id="positionPanel" class="card p-4 mb-4 hidden">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="positionBadge" class="px-2 py-1 rounded-full text-xs font-bold">LONG</span>
+                        <span class="text-sm text-gray-500" id="positionTime"></span>
+                    </div>
+                    <span id="positionPnL" class="text-lg font-bold green-up">+$0.00</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm mb-3">
+                    <div>
+                        <div class="text-gray-500">Entry</div>
+                        <div id="entryPrice" class="font-bold">-</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500">Current</div>
+                        <div id="currentPrice" class="font-bold">-</div>
+                    </div>
+                    <div>
+                        <div class="text-gray-500">SL/TP</div>
+                        <div id="slTp" class="font-bold">-</div>
+                    </div>
+                </div>
+                <button onclick="closePosition()" 
+                        class="w-full bg-red-500 text-white font-bold py-3 rounded-lg touch-action">
+                    Close Position
+                </button>
+            </div>
+
+            <!-- Strategy -->
+            <div class="card p-4 mb-4">
+                <div class="font-bold text-gray-800 mb-3">Trading Strategy</div>
+                <select id="strategy" onchange="updateStrategy()" 
+                        class="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 text-sm">
+                    <option value="3">🚀 Always Buy (Fastest)</option>
+                    <option value="4">📉 Always Sell (Fastest)</option>
+                    <option value="0">📊 MA Crossover</option>
+                    <option value="1">📈 RSI Indicator</option>
+                    <option value="2">⚡ MA + RSI Combined</option>
+                </select>
+            </div>
+
+            <!-- Risk Settings -->
+            <div class="card p-4 mb-4">
+                <div class="font-bold text-gray-800 mb-3">Risk Settings</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Risk %</label>
+                        <input type="number" id="riskPercent" value="0.5" step="0.1" 
+                               class="w-full p-3 border rounded-lg text-sm" onchange="updateSettings()">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Reward:Risk</label>
+                        <input type="number" id="rewardRisk" value="2.0" step="0.1"
+                               class="w-full p-3 border rounded-lg text-sm" onchange="updateSettings()">
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <label class="block text-xs text-gray-500 mb-1">Max Daily Trades</label>
+                    <input type="range" id="maxDailyTrades" min="1" max="100" value="50"
+                           class="w-full" onchange="updateSettings()">
+                    <div class="flex justify-between text-xs text-gray-500">
+                        <span>1</span>
+                        <span id="maxTradesValue">50</span>
+                        <span>100</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Manual Trade -->
+            <div class="card p-4 mb-4">
+                <div class="font-bold text-gray-800 mb-3">Manual Trade</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="manualTrade('BUY')" 
+                            class="btn-primary text-white font-bold py-4 px-6 rounded-lg flex items-center justify-center gap-2 touch-action">
+                        <i class="fas fa-arrow-up"></i> BUY
+                    </button>
+                    <button onclick="manualTrade('SELL')" 
+                            class="bg-red-500 hover:bg-red-600 text-white font-bold py-4 px-6 rounded-lg flex items-center justify-center gap-2 touch-action">
+                        <i class="fas fa-arrow-down"></i> SELL
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recent Trades -->
+            <div class="card p-4">
+                <div class="font-bold text-gray-800 mb-3">Recent Trades</div>
+                <div id="tradeHistory" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-center text-gray-500 py-4">No trades yet</div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Bottom Nav -->
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 py-2 px-4">
+            <div class="flex justify-around max-w-md mx-auto">
+                <button onclick="showDashboard()" class="flex flex-col items-center p-2 text-purple-600">
+                    <i class="fas fa-home text-xl"></i>
+                    <span class="text-xs mt-1">Home</span>
+                </button>
+                <button onclick="showTrades()" class="flex flex-col items-center p-2 text-gray-500">
+                    <i class="fas fa-history text-xl"></i>
+                    <span class="text-xs mt-1">History</span>
+                </button>
+                <button onclick="showStats()" class="flex flex-col items-center p-2 text-gray-500">
+                    <i class="fas fa-chart-bar text-xl"></i>
+                    <span class="text-xs mt-1">Stats</span>
+                </button>
+                <button onclick="logout()" class="flex flex-col items-center p-2 text-gray-500">
+                    <i class="fas fa-sign-out-alt text-xl"></i>
+                    <span class="text-xs mt-1">Logout</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm">
+            <h3 class="text-xl font-bold mb-4">Settings</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">MT5 Host</label>
+                    <input type="text" id="mt5Host" value="localhost" class="w-full p-3 border rounded-lg text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Server Port</label>
+                    <input type="number" id="mt5Port" value="8766" class="w-full p-3 border rounded-lg text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                    <div class="flex gap-2">
+                        <input type="password" id="apiKey" placeholder="Your API Key" class="flex-1 p-3 border rounded-lg text-sm">
+                        <button onclick="requestApiKey()" class="bg-purple-600 text-white px-3 rounded-lg text-sm">Get</button>
+                    </div>
+                </div>
+                <div class="pt-2 border-t">
+                    <button onclick="closeSettings()" class="w-full py-3 border rounded-lg font-bold">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let sessionId = null;
+        let reconnectAttempts = 0;
+        let notifications = [];
+        const maxReconnect = 5;
+
+        // ============== LOGIN ==============
+        function doLogin() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    sessionId = data.sessionId;
+                    localStorage.setItem('sessionId', sessionId);
+                    showMainApp();
+                    connect();
+                } else {
+                    showError('loginError', data.error || 'Login failed');
+                }
+            })
+            .catch(() => showError('loginError', 'Connection error'));
+        }
+
+        function doRegister() {
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            
+            fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    hideRegister();
+                    showError('loginError', 'Account created! Please login.');
+                } else {
+                    showError('registerError', data.error || 'Registration failed');
+                }
+            })
+            .catch(() => showError('registerError', 'Connection error'));
+        }
+
+        function logout() {
+            localStorage.removeItem('sessionId');
+            location.reload();
+        }
+
+        function showRegister() {
+            document.getElementById('registerModal').classList.remove('hidden');
+            document.getElementById('registerModal').classList.add('flex');
+        }
+
+        function hideRegister() {
+            document.getElementById('registerModal').classList.add('hidden');
+            document.getElementById('registerModal').classList.remove('flex');
+        }
+
+        function showError(id, msg) {
+            const el = document.getElementById(id);
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function showMainApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+        }
+
+        // ============== WEBSOCKET ==============
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${location.host}/ws`);
+            
+            ws.onopen = () => {
+                document.getElementById('connectionStatus').innerHTML = 
+                    '<i class="fas fa-circle text-green-400 mr-1"></i>Online';
+                reconnectAttempts = 0;
+                
+                // Register session
+                if (sessionId) {
+                    ws.send(JSON.stringify({ action: 'login', sessionId }));
+                }
+                
+                // Register for push
+                ws.send(JSON.stringify({ action: 'register_push' }));
+            };
+
+            ws.onclose = () => {
+                document.getElementById('connectionStatus').innerHTML = 
+                    '<i class="fas fa-circle text-red-400 mr-1"></i>Offline';
+                
+                if (reconnectAttempts < maxReconnect) {
+                    reconnectAttempts++;
+                    setTimeout(connect, 3000);
+                }
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+        }
+
+        function handleMessage(data) {
+            switch(data.type) {
+                case 'status':
+                    updateDashboard(data);
+                    break;
+                case 'trade':
+                    addTradeToHistory(data.trade);
+                    break;
+                case 'login_success':
+                    console.log('Logged in via WS');
+                    break;
+                case 'notifications':
+                    notifications = data.notifications || [];
+                    updateNotificationBadge();
+                    break;
+            }
+        }
+
+        // ============== UI UPDATES ==============
+        function updateDashboard(data) {
+            document.getElementById('botStatus').textContent = data.enabled ? 'RUNNING' : 'STOPPED';
+            document.getElementById('botStatus').parentElement.querySelector('div').textContent = 
+                data.enabled ? 'Running' : 'Stopped';
+            document.getElementById('todayTrades').textContent = data.tradesToday || 0;
+            document.getElementById('winRate').textContent = (data.winRate || 0) + '%';
+            
+            const pnl = data.netPnL || 0;
+            const pnlEl = document.getElementById('netPnL');
+            pnlEl.textContent = '$' + pnl.toFixed(2);
+            pnlEl.className = pnl >= 0 ? 'text-sm font-bold green-up' : 'text-sm font-bold red-down';
+            
+            document.getElementById('enableTrading').checked = data.enabled;
+            document.getElementById('strategy').value = data.strategy;
+            document.getElementById('riskPercent').value = data.riskPercent;
+            document.getElementById('rewardRisk').value = data.rewardRisk;
+            document.getElementById('maxDailyTrades').value = data.maxDailyTrades;
+            document.getElementById('maxTradesValue').textContent = data.maxDailyTrades;
+
+            // Position panel
+            const posPanel = document.getElementById('positionPanel');
+            if (data.hasPosition) {
+                posPanel.classList.remove('hidden');
+                document.getElementById('positionBadge').textContent = data.positionType;
+                document.getElementById('positionBadge').className = 
+                    'px-2 py-1 rounded-full text-xs font-bold ' + 
+                    (data.positionType === 'BUY' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700');
+                document.getElementById('entryPrice').textContent = data.positionEntry.toFixed(5);
+                document.getElementById('currentPrice').textContent = data.positionCurrent?.toFixed(5) || '-';
+                document.getElementById('positionPnL').textContent = '$' + (data.positionPnL || 0).toFixed(2);
+                document.getElementById('positionPnL').className = 
+                    'text-lg font-bold ' + ((data.positionPnL || 0) >= 0 ? 'green-up' : 'red-down');
+            } else {
+                posPanel.classList.add('hidden');
+            }
+        }
+
+        function addTradeToHistory(trade) {
+            const container = document.getElementById('tradeHistory');
+            const emptyMsg = container.querySelector('.text-center');
+            if (emptyMsg) emptyMsg.remove();
+
+            const pnlClass = trade.pnl >= 0 ? 'green-up' : 'red-down';
+            
+            const html = `
+                <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg slide-in">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold ${trade.type === 'BUY' ? 'green-up' : 'red-down'}">${trade.type}</span>
+                        <span class="text-xs text-gray-500">@${trade.price?.toFixed(5)}</span>
+                    </div>
+                    <span class="font-bold ${pnlClass}">$${trade.pnl?.toFixed(2) || '0.00'}</span>
+                </div>
+            `;
+            container.insertAdjacentHTML('afterbegin', html);
+        }
+
+        // ============== ACTIONS ==============
+        function toggleTrading() {
+            const enabled = document.getElementById('enableTrading').checked;
+            send({ action: 'toggle', enabled });
+        }
+
+        function updateStrategy() {
+            const value = parseInt(document.getElementById('strategy').value);
+            send({ action: 'strategy', value });
+        }
+
+        function updateSettings() {
+            send({
+                action: 'settings',
+                riskPercent: parseFloat(document.getElementById('riskPercent').value),
+                rewardRisk: parseFloat(document.getElementById('rewardRisk').value),
+                maxDailyTrades: parseInt(document.getElementById('maxDailyTrades').value)
+            });
+        }
+
+        function manualTrade(type) {
+            if (!confirm(`Execute ${type} trade?`)) return;
+            send({ action: 'trade', type });
+        }
+
+        function closePosition() {
+            send({ action: 'closePosition' });
+        }
+
+        function send(data) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(data));
+            }
+        }
+
+        // ============== NOTIFICATIONS ==============
+        function checkNotifications() {
+            send({ action: 'get_notifications' });
+            document.getElementById('notificationBadge').classList.add('hidden');
+        }
+
+        function updateNotificationBadge() {
+            const count = notifications.length;
+            const badge = document.getElementById('notificationBadge');
+            if (count > 0) {
+                badge.textContent = count > 9 ? '9+' : count;
+                badge.classList.remove('hidden');
+            }
+        }
+
+        // ============== SETTINGS ==============
+        function showSettings() {
+            document.getElementById('settingsModal').classList.remove('hidden');
+            document.getElementById('settingsModal').classList.add('flex');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('flex');
+        }
+
+        function requestApiKey() {
+            if (!sessionId) {
+                alert('Please login first');
+                return;
+            }
+            send({ action: 'api_key_request', sessionId });
+        }
+
+        // ============== NAV ==============
+        function showDashboard() { /* Already on dashboard */ }
+        function showTrades() { /* Would show full history */ }
+        function showStats() { /* Would show statistics */ }
+
+        // ============== INIT ==============
+        function init() {
+            const savedSession = localStorage.getItem('sessionId');
+            if (savedSession) {
+                sessionId = savedSession;
+                showMainApp();
+                connect();
+            }
+        }
+
+        // Auto-refresh
+        setInterval(() => {
+            send({ action: 'getStatus' });
+        }, 3000);
+
+        init();
+    </script>
+</body>
+</html>
